@@ -1,0 +1,3 @@
+# Providers and models are added in step 4.
+# trains_on_inputs: true blocks the hidden set from being sent to that provider.
+models: []
