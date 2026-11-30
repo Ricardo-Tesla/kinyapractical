@@ -73,6 +73,17 @@ class Criterion(Strict):
     points: int = Field(ge=1, le=5)
 
 
+def _all_strings(value: Any, path: str = "") -> list[tuple[str, str]]:
+    """Every string inside a nested structure, with a readable field path."""
+    if isinstance(value, str):
+        return [(path, value)]
+    if isinstance(value, dict):
+        return [p for k, v in value.items() for p in _all_strings(v, f"{path}.{k}" if path else str(k))]
+    if isinstance(value, list):
+        return [p for v in value for p in _all_strings(v, path)]
+    return []
+
+
 ID_PATTERN = re.compile(r"^(biz|agr|pub|life)-\d{4}$")
 VERSION_PATTERN = re.compile(r"^\d+\.\d+$")
 
@@ -124,13 +135,17 @@ class Item(Strict):
                 problems.append("open items need gold.reference (a model answer)")
 
         if self.answer_type is AnswerType.open:
-            if not 2 <= len(self.rubric) <= 4:
-                problems.append("open items need 2 to 4 rubric criteria")
+            if not 2 <= len(self.rubric) <= 5:
+                problems.append("open items need 2 to 5 rubric criteria")
             names = [c.name for c in self.rubric]
             if len(names) != len(set(names)):
                 problems.append("rubric criterion names must be unique")
         elif self.rubric:
             problems.append("only open items may have a rubric; exact answers are scored automatically")
+
+        todo_fields = sorted({name for name, text in _all_strings(self.model_dump()) if "TODO" in text})
+        if todo_fields:
+            problems.append(f"replace the TODO placeholder in: {', '.join(todo_fields)}")
 
         if problems:
             raise ValueError("; ".join(problems))

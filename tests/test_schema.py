@@ -100,10 +100,10 @@ def test_open_needs_reference():
     assert "gold.reference" in errors_of(item(answer_type="open", gold={}, rubric=OPEN_RUBRIC))
 
 
-@pytest.mark.parametrize("n", [0, 1, 5])
-def test_open_needs_2_to_4_criteria(n):
+@pytest.mark.parametrize("n", [0, 1, 6])
+def test_open_needs_2_to_5_criteria(n):
     rubric = [{"name": f"c{i}", "description": "d", "points": 1} for i in range(n)]
-    assert "2 to 4 rubric" in errors_of(item(answer_type="open", gold={"reference": "x"}, rubric=rubric))
+    assert "2 to 5 rubric" in errors_of(item(answer_type="open", gold={"reference": "x"}, rubric=rubric))
 
 
 def test_rubric_names_unique():
@@ -173,3 +173,8 @@ def test_criteria_must_sum_to_points():
 def test_unknown_error_tag_rejected():
     with pytest.raises(ValidationError):
         Score.model_validate(score(error_tags=["bad_vibes"]))
+
+
+def test_todo_placeholder_blocks_saving():
+    msg = errors_of(item(source="TODO: add the official link"))
+    assert "TODO" in msg and "source" in msg

@@ -9,6 +9,15 @@ kp new            # asks for each field, validates, then saves to data/public/it
 kp validate       # checks every item in the dataset
 ```
 
+To add many items at once, write them in a YAML file (a list under `items:`) and run:
+
+```powershell
+kp import my_batch.yaml --check   # validates only, saves nothing
+kp import my_batch.yaml           # saves all, with automatic IDs; nothing is saved if any item is invalid
+```
+
+In a draft you may leave out `id`, `split`, `version` and `valid_as_of`; they are filled in for you. Write `TODO` anywhere you still need to add something: the import refuses to save until every TODO is gone.
+
 To fix a saved item, edit its line in `data/public/items.jsonl` (in VS Code), then run `kp validate`.
 
 ## Rules for every item
@@ -31,13 +40,13 @@ To fix a saved item, edit its line in `data/public/items.jsonl` (in VS Code), th
 | `exact_number` | The answer is a number | The number, its unit, allowed difference (usually 0) |
 | `exact_text` | The answer is a short name or word | Every accepted spelling, separated by `|` |
 | `choice` | You list options in the question (A, B, C...) | The options exactly as written, and the correct one |
-| `open` | The answer is an explanation or advice | A model answer + 2 to 4 rubric criteria |
+| `open` | The answer is an explanation or advice | A model answer + 2 to 5 rubric criteria |
 
 For `choice` items, write the options inside the question text too, e.g. `... A) NIDA  B) RRA  C) RURA`.
 
 ## Writing good rubrics (open items)
 
-- 2 to 4 criteria, each one thing a grader can check: yes, partly, or no.
+- 2 to 5 criteria, each one thing a grader can check: yes, partly, or no.
 - Points from 1 to 5; give more points to what matters most.
 - Always consider a criterion for language, e.g. `stays_in_kinyarwanda` (1 point): the answer is fully in Kinyarwanda without switching to English or Swahili.
 - Examples: `correct_steps` (2), `mentions_safety` (1), `no_false_facts` (2).

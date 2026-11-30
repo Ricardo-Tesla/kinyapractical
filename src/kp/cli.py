@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from kp import __version__
 from kp.authoring import append_item, next_id
 from kp.dataset import validate_dataset
+from kp.importer import import_file
 from kp.schema import AnswerType, Item, Split, TaskType, Topic
 
 app = typer.Typer(help="KinyaPractical benchmark tools.", no_args_is_help=True)
@@ -108,7 +109,7 @@ def new(
             gold["correct"] = gold["options"][idx - 1]
     else:
         gold["reference"] = _ask_text("Model answer (what a good answer says)")
-        count = _ask_int("How many rubric criteria", 2, 4)
+        count = _ask_int("How many rubric criteria", 2, 5)
         for n in range(1, count + 1):
             typer.echo(f"\nCriterion {n}")
             rubric.append({
@@ -144,6 +145,34 @@ def new(
         raise typer.Exit(code=1)
     path = append_item(data_dir, item)
     typer.echo(f"Saved {item.id} to {path.as_posix()}")
+
+
+@app.command("import")
+def import_cmd(
+    file: Path = typer.Argument(..., help="YAML or JSON file with a list of draft items."),
+    data_dir: Path = typer.Option(Path("data"), help="Folder that holds public/ and hidden/."),
+    check: bool = typer.Option(False, "--check", help="Only validate; save nothing."),
+) -> None:
+    """Import a batch of draft items. Nothing is saved unless every draft is valid."""
+    try:
+        items, problems = import_file(file, data_dir, dry_run=check)
+    except (ValueError, OSError) as e:
+        typer.echo(f"Could not read {file}: {e}")
+        raise typer.Exit(code=1)
+    except Exception as e:  # malformed YAML/JSON
+        typer.echo(f"Could not parse {file}: {e}")
+        raise typer.Exit(code=1)
+
+    if problems:
+        for p in problems:
+            typer.echo(f"ERROR {p}")
+        typer.echo(f"\nNothing saved. {len(problems)} problem(s) to fix.")
+        raise typer.Exit(code=1)
+
+    verb = "Valid, would save" if check else "Saved"
+    for it in items:
+        typer.echo(f"{verb} {it.id}  {it.topic.value:<16} {it.answer_type.value}")
+    typer.echo(f"\n{verb} {len(items)} item(s).")
 
 
 if __name__ == "__main__":
