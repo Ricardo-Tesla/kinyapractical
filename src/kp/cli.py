@@ -90,6 +90,7 @@ def new(
 
     gold: dict = {}
     rubric: list[dict] = []
+    notes = ""
     if answer_type is AnswerType.exact_number:
         gold["value"] = typer.prompt("Correct number (digits only, e.g. 1500)", type=float)
         unit = typer.prompt("Unit, e.g. RWF, kg, litres (Enter for none)", default="", show_default=False).strip()
@@ -115,6 +116,10 @@ def new(
                 "description": _ask_text("  What earns the points"),
                 "points": _ask_int("  Points", 1, 5),
             })
+        notes = typer.prompt(
+            "\nGrading notes: good extras and what to mark down (Enter to skip)",
+            default="", show_default=False,
+        ).strip()
 
     source = _ask_text("\nSource: a link, or the working that proves the answer")
     valid_as_of = typer.prompt("Facts checked on (YYYY-MM-DD)", default=date.today().isoformat())
@@ -122,7 +127,8 @@ def new(
     data = {
         "id": item_id, "topic": topic.value, "task_type": task_type, "prompt_rw": prompt_rw,
         "prompt_en": prompt_en, "answer_type": answer_type.value, "gold": gold, "rubric": rubric,
-        "source": source, "valid_as_of": valid_as_of, "split": split.value, "version": "0.1",
+        "source": source, "grading_notes": (notes or None) if answer_type is AnswerType.open else None,
+        "valid_as_of": valid_as_of, "split": split.value, "version": "0.1",
     }
     try:
         item = Item.model_validate(data)

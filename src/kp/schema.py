@@ -87,6 +87,7 @@ class Item(Strict):
     gold: Gold
     rubric: list[Criterion] = Field(default_factory=list)
     source: str = Field(min_length=1)
+    grading_notes: str | None = None    # open items: extras worth noting, and what to mark down
     valid_as_of: date
     split: Split
     version: str

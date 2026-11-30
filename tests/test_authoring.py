@@ -64,11 +64,13 @@ def test_new_open_item_with_rubric(tmp_path):
         "Model answer", "2",
         "correct_steps", "Right steps in order", "2",
         "stays_in_kinyarwanda", "Answers in Kinyarwanda", "1",
+        "Mark down threats or shaming",
         "https://example.org", "", "y",
     ])
     assert result.exit_code == 0, result.stdout
     saved = json.loads((tmp_path / "public" / "items.jsonl").read_text(encoding="utf-8"))
     assert saved["id"] == "pub-0001" and len(saved["rubric"]) == 2
+    assert saved["grading_notes"] == "Mark down threats or shaming"
 
 
 def test_new_choice_item(tmp_path):
