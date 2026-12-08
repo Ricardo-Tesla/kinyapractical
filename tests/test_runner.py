@@ -129,3 +129,19 @@ def test_provider_maps_errors():
         _provider_with(lambda r: httpx.Response(404, text="no model")).ask("s", "p", {})
     with pytest.raises(ProviderError, match="empty in .env"):
         _provider_with(lambda r: httpx.Response(200), key=None).ask("s", "p", {})
+
+
+def test_available_models_parses_each_format():
+    import httpx, os
+    from kp.providers import available_models
+    os.environ["TEST_KEY"] = "k"
+    def client(payload):
+        return httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=payload)))
+    groq = ModelConfig(id="a", provider="groq", model="x", key_env="TEST_KEY")
+    google = ModelConfig(id="b", provider="google", model="x", key_env="TEST_KEY")
+    orouter = ModelConfig(id="c", provider="openrouter", model="x", key_env="TEST_KEY")
+    gh = ModelConfig(id="d", provider="github", model="x", key_env="TEST_KEY")
+    assert available_models(groq, client({"data": [{"id": "b-model"}, {"id": "a-model"}]})) == ["a-model", "b-model"]
+    assert available_models(google, client({"data": [{"id": "models/gemini-x"}]})) == ["gemini-x"]
+    assert available_models(orouter, client({"data": [{"id": "m:free"}, {"id": "paid"}]})) == ["m:free"]
+    assert available_models(gh, client([{"id": "openai/gpt-4.1"}])) == ["openai/gpt-4.1"]

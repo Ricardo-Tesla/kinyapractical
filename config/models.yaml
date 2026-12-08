@@ -20,9 +20,9 @@ models:
     rpm: 8
     trains_on_inputs: true
 
-  - id: groq-llama-70b
+  - id: groq-gpt-oss-120b
     provider: groq
-    model: llama-3.3-70b-versatile
+    model: openai/gpt-oss-120b
     key_env: GROQ_API_KEY
     rpm: 20
     trains_on_inputs: false

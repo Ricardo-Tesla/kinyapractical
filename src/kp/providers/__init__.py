@@ -19,6 +19,9 @@ BASE_URLS = {
 }
 
 
+CATALOG_URLS = {"github": "https://models.github.ai/catalog/models"}
+
+
 @dataclass(frozen=True)
 class ModelConfig:
     id: str
@@ -37,6 +40,47 @@ class ModelConfig:
 
     def api_key(self) -> str | None:
         return os.environ.get(self.key_env) if self.key_env else None
+
+
+def _headers(cfg: "ModelConfig") -> dict:
+    headers = {"Content-Type": "application/json"}
+    if cfg.api_key():
+        headers["Authorization"] = f"Bearer {cfg.api_key()}"
+    if cfg.provider == "github":
+        headers["Accept"] = "application/vnd.github+json"
+        headers["X-GitHub-Api-Version"] = "2022-11-28"
+    return headers
+
+
+def available_models(cfg: "ModelConfig", client: httpx.Client | None = None) -> list[str]:
+    """Ask the provider for the model names it currently offers to this key."""
+    if cfg.key_env and not cfg.api_key():
+        raise ProviderError(f"{cfg.key_env} is empty in .env")
+    url = CATALOG_URLS.get(cfg.provider, f"{cfg.base_url()}/models")
+    own = client is None
+    client = client or httpx.Client(timeout=60)
+    try:
+        r = client.get(url, headers=_headers(cfg))
+    except httpx.HTTPError as e:
+        raise ProviderError(f"could not reach {cfg.provider}: {e}") from e
+    finally:
+        if own:
+            client.close()
+    if r.status_code >= 400:
+        raise ProviderError(f"HTTP {r.status_code}: {r.text[:300]}")
+    try:
+        data = r.json()
+    except ValueError as e:
+        raise ProviderError(f"unexpected response: {r.text[:300]}") from e
+    rows = data.get("data", data.get("models", [])) if isinstance(data, dict) else data
+    names = []
+    for row in rows or []:
+        name = row.get("id") or row.get("name") if isinstance(row, dict) else row
+        if isinstance(name, str):
+            names.append(name.removeprefix("models/"))
+    if cfg.provider == "openrouter":
+        names = [n for n in names if n.endswith(":free")]
+    return sorted(set(names))
 
 
 def load_models(path: Path) -> list[ModelConfig]:
@@ -77,9 +121,7 @@ class Provider:
         cfg = self.config
         if cfg.key_env and not cfg.api_key():
             raise ProviderError(f"{cfg.key_env} is empty in .env")
-        headers = {"Content-Type": "application/json"}
-        if cfg.api_key():
-            headers["Authorization"] = f"Bearer {cfg.api_key()}"
+        headers = _headers(cfg)
         body = {
             "model": cfg.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],

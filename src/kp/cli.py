@@ -12,7 +12,7 @@ from kp.authoring import append_item, next_id
 from kp.dataset import validate_dataset
 from kp.importer import import_file
 from kp.cache import Cache
-from kp.providers import Provider, ProviderError, RateLimited, load_models
+from kp.providers import Provider, ProviderError, RateLimited, available_models, load_models
 from kp.runner import run as run_models
 from kp.schema import AnswerType, Item, Split, TaskType, Topic
 
@@ -189,9 +189,23 @@ def _load_env() -> None:
 def models(
     config: Path = typer.Option(Path("config/models.yaml"), help="Model list."),
     check: bool = typer.Option(False, "--check", help="Send one tiny test message to each model."),
+    available: bool = typer.Option(False, "--available", help="List the model names each provider offers now."),
 ) -> None:
     """List configured models, show which keys are set, and optionally test each one."""
     _load_env()
+    if available:
+        seen = set()
+        for cfg in load_models(config):
+            if cfg.provider in seen:
+                continue
+            seen.add(cfg.provider)
+            typer.echo(f"\n== {cfg.provider} ==")
+            try:
+                names = available_models(cfg)
+                typer.echo("\n".join(f"  {n}" for n in names) if names else "  (none returned)")
+            except ProviderError as e:
+                typer.echo(f"  could not list: {str(e)[:200]}")
+        return
     for cfg in load_models(config):
         key = "no key needed" if not cfg.key_env else (f"{cfg.key_env} set" if cfg.api_key() else f"{cfg.key_env} MISSING")
         line = f"{cfg.id:<22} {cfg.provider:<11} {cfg.model:<40} {key}"
@@ -202,7 +216,7 @@ def models(
             except RateLimited:
                 line += "  -> rate limited (key works; try later)"
             except ProviderError as e:
-                line += f"  -> FAILED: {str(e)[:150]}"
+                line += f"  -> FAILED: {str(e)[:400]}"
         typer.echo(line)
 
 
