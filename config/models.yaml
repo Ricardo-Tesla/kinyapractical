@@ -1,3 +1,48 @@
-# Providers and models are added in step 4.
-# trains_on_inputs: true blocks the hidden set from being sent to that provider.
-models: []
+# Models used by `kp run`. Every provider here is free (no credit card).
+#
+#   id               short name used on the command line and in results
+#   provider         groq | google | openrouter | github | ollama
+#   model            the provider's own model name (check `kp models --check`)
+#   key_env          name of the API key in .env (none for ollama)
+#   rpm              max requests per minute we send (stay under the free limit)
+#   trains_on_inputs true if the free tier may train on what we send.
+#                    The hidden test set is never sent to these models.
+#                    If unsure, keep true.
+#
+# Model names change. If `kp models --check` says a model is not found,
+# look up the current name on the provider's model list and edit it here.
+
+models:
+  - id: gemini-flash
+    provider: google
+    model: gemini-2.5-flash
+    key_env: GOOGLE_API_KEY
+    rpm: 8
+    trains_on_inputs: true
+
+  - id: groq-llama-70b
+    provider: groq
+    model: llama-3.3-70b-versatile
+    key_env: GROQ_API_KEY
+    rpm: 20
+    trains_on_inputs: false
+
+  - id: github-gpt-4o-mini
+    provider: github
+    model: openai/gpt-4o-mini
+    key_env: GITHUB_TOKEN
+    rpm: 10
+    trains_on_inputs: true
+
+  - id: openrouter-free
+    provider: openrouter
+    model: meta-llama/llama-3.3-70b-instruct:free
+    key_env: OPENROUTER_API_KEY
+    rpm: 10
+    trains_on_inputs: true
+
+  - id: ollama-gemma3-12b
+    provider: ollama
+    model: gemma3:12b
+    rpm: 60
+    trains_on_inputs: false

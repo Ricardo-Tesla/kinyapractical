@@ -11,6 +11,9 @@ from kp import __version__
 from kp.authoring import append_item, next_id
 from kp.dataset import validate_dataset
 from kp.importer import import_file
+from kp.cache import Cache
+from kp.providers import Provider, ProviderError, RateLimited, load_models
+from kp.runner import run as run_models
 from kp.schema import AnswerType, Item, Split, TaskType, Topic
 
 app = typer.Typer(help="KinyaPractical benchmark tools.", no_args_is_help=True)
@@ -175,6 +178,87 @@ def import_cmd(
     for it in items:
         typer.echo(f"{verb} {it.id}  {it.topic.value:<16} {it.answer_type.value}")
     typer.echo(f"\n{verb} {len(items)} item(s).")
+
+
+def _load_env() -> None:
+    from dotenv import load_dotenv
+    load_dotenv(Path(".env"))
+
+
+@app.command()
+def models(
+    config: Path = typer.Option(Path("config/models.yaml"), help="Model list."),
+    check: bool = typer.Option(False, "--check", help="Send one tiny test message to each model."),
+) -> None:
+    """List configured models, show which keys are set, and optionally test each one."""
+    _load_env()
+    for cfg in load_models(config):
+        key = "no key needed" if not cfg.key_env else (f"{cfg.key_env} set" if cfg.api_key() else f"{cfg.key_env} MISSING")
+        line = f"{cfg.id:<22} {cfg.provider:<11} {cfg.model:<40} {key}"
+        if check:
+            try:
+                a = Provider(cfg, timeout=120).ask("Reply with one word.", "Muraho", {"max_tokens": 20, "temperature": 0})
+                line += f"  -> OK ({a.latency_ms} ms)"
+            except RateLimited:
+                line += "  -> rate limited (key works; try later)"
+            except ProviderError as e:
+                line += f"  -> FAILED: {str(e)[:150]}"
+        typer.echo(line)
+
+
+@app.command("run")
+def run_cmd(
+    run_id: str = typer.Option(..., "--run-id", help="Name of this run, e.g. pilot-01. Reuse it to resume."),
+    model_ids: str = typer.Option("all", "--models", help="Comma-separated model ids, or 'all'."),
+    split: Split = typer.Option(Split.public, help="public or hidden."),
+    limit: int = typer.Option(0, help="Only the first N items (0 = all)."),
+    data_dir: Path = typer.Option(Path("data")),
+    config: Path = typer.Option(Path("config/models.yaml")),
+    prompt_file: Path = typer.Option(Path("config/prompts/system_v1.txt")),
+    cache_path: Path = typer.Option(Path("cache/responses.sqlite")),
+    runs_dir: Path = typer.Option(Path("runs")),
+) -> None:
+    """Send items to models and save the answers. Safe to stop and rerun: answers are cached."""
+    _load_env()
+    report = validate_dataset(data_dir)
+    if not report.ok:
+        typer.echo("The dataset has problems. Run `kp validate` and fix them first.")
+        raise typer.Exit(code=1)
+    items = [i for i in report.items if i.split is split]
+    if limit:
+        items = items[:limit]
+    all_models = load_models(config)
+    if model_ids != "all":
+        wanted = [m.strip() for m in model_ids.split(",") if m.strip()]
+        unknown = [w for w in wanted if w not in {m.id for m in all_models}]
+        if unknown:
+            typer.echo(f"Unknown model id(s): {', '.join(unknown)}. See `kp models`.")
+            raise typer.Exit(code=1)
+        chosen = [m for m in all_models if m.id in wanted]
+    else:
+        chosen = all_models
+    if not items or not chosen:
+        typer.echo("Nothing to run.")
+        raise typer.Exit(code=1)
+
+    typer.echo(f"Run {run_id}: {len(items)} items x {len(chosen)} models")
+    cache = Cache(cache_path)
+    try:
+        result = run_models(items, chosen, run_id, runs_dir, cache,
+                            prompt_file.read_text(encoding="utf-8").strip(), log=typer.echo)
+    except ValueError as e:
+        typer.echo(str(e))
+        raise typer.Exit(code=1)
+    finally:
+        cache.close()
+
+    typer.echo("\nSummary")
+    for s in result.summaries:
+        done = s.cached + s.called
+        typer.echo(f"  {s.model:<22} {done}/{len(items)} answered  (new {s.called}, cached {s.cached}, failed {s.failed})")
+        if s.stopped_reason:
+            typer.echo(f"  {'':<22} stopped: {s.stopped_reason}")
+    typer.echo(f"\nSaved to {result.responses_path.as_posix()}")
 
 
 if __name__ == "__main__":

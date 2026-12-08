@@ -18,6 +18,16 @@ kp version
 pytest -q
 ```
 
+## Running models
+
+1. Copy `.env.example` to `.env` and add your free API keys (never commit `.env`).
+2. Check them: `kp models --check`
+3. Run a pilot: `kp run --run-id pilot-01 --models groq-llama-70b,ollama-gemma3-12b --limit 20`
+
+Answers are cached in `cache/`, so stopping and rerunning with the same `--run-id` never repeats a call.
+When a free daily limit is reached the model stops; run the same command again the next day to continue.
+Results are saved in `runs/<run-id>/responses.jsonl`.
+
 ## Project layout
 
 - `data/public/` – public questions (JSONL)

@@ -8,6 +8,7 @@ data/hidden/*
 # Response cache
 *.sqlite
 *.sqlite3
+cache/
 
 # Python
 __pycache__/
