@@ -211,7 +211,7 @@ def models(
         line = f"{cfg.id:<22} {cfg.provider:<11} {cfg.model:<40} {key}"
         if check:
             try:
-                a = Provider(cfg, timeout=120).ask("Reply with one word.", "Muraho", {"max_tokens": 20, "temperature": 0})
+                a = Provider(cfg, timeout=300 if cfg.provider == "ollama" else 120).ask("Reply with one word.", "Muraho", {"max_tokens": 20, "temperature": 0})
                 line += f"  -> OK ({a.latency_ms} ms)"
             except RateLimited:
                 line += "  -> rate limited (key works; try later)"

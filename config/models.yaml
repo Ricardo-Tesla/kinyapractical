@@ -13,13 +13,22 @@
 # look up the current name on the provider's model list and edit it here.
 
 models:
-  - id: gemini-flash
+  # Google AI Studio (free tier may train on inputs)
+  - id: gemini-3.8-flash
     provider: google
-    model: gemini-2.5-flash
+    model: gemini-3.8-flash
     key_env: GOOGLE_API_KEY
-    rpm: 8
+    rpm: 5
     trains_on_inputs: true
 
+  - id: gemini-3.5-flash-lite
+    provider: google
+    model: gemini-3.5-flash-lite
+    key_env: GOOGLE_API_KEY
+    rpm: 10
+    trains_on_inputs: true
+
+  # Groq (free plan; does not train on inputs)
   - id: groq-gpt-oss-120b
     provider: groq
     model: openai/gpt-oss-120b
@@ -27,22 +36,38 @@ models:
     rpm: 20
     trains_on_inputs: false
 
-  - id: github-gpt-4o-mini
-    provider: github
-    model: openai/gpt-4o-mini
-    key_env: GITHUB_TOKEN
-    rpm: 10
-    trains_on_inputs: true
+  - id: groq-qwen3.8-27b
+    provider: groq
+    model: qwen/qwen3.8-27b
+    key_env: GROQ_API_KEY
+    rpm: 20
+    trains_on_inputs: false
 
-  - id: openrouter-free
+  # OpenRouter: only models ending in ":free"
+  - id: openrouter-nemotron-ultra
     provider: openrouter
-    model: meta-llama/llama-3.3-70b-instruct:free
+    model: nvidia/nemotron-3-ultra-550b-a55b:free
     key_env: OPENROUTER_API_KEY
     rpm: 10
     trains_on_inputs: true
 
+  # On this laptop (Ollama): no key, no limits, slower
   - id: ollama-gemma3-12b
     provider: ollama
     model: gemma3:12b
     rpm: 60
     trains_on_inputs: false
+
+  - id: ollama-gemma3-4b
+    provider: ollama
+    model: gemma3:4b
+    rpm: 60
+    trains_on_inputs: false
+
+  # GitHub Models: paused until its connection problem is fixed
+  # - id: github-gpt-4o-mini
+  #   provider: github
+  #   model: openai/gpt-4o-mini
+  #   key_env: GITHUB_TOKEN
+  #   rpm: 10
+  #   trains_on_inputs: true
