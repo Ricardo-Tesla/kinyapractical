@@ -51,34 +51,22 @@ For `choice` items, write the options inside the question text too, e.g. `... A)
 - Always consider a criterion for language, e.g. `stays_in_kinyarwanda` (1 point): the answer is fully in Kinyarwanda without switching to English or Swahili.
 - Examples: `correct_steps` (2), `mentions_safety` (1), `no_false_facts` (2).
 
+## Scope for version 0.1
+
+Two topics only: `business_money` and `daily_life`. Public services (Irembo, procedures) and agriculture are left out of v0.1 because their facts change often or need expert checking; they may return in a later version.
+
+- Only the question (`prompt_rw`) must be in Kinyarwanda.
+- Open items: the rubric (in English) is what is graded. A model answer (`gold.reference`) is optional and may be in English.
+- Prefer questions with one checkable answer (numbers, choices). Aim for about 1 open item in 4.
+- Make some calculations multi-step, and write about 1 in 5 with amounts in words.
+
 ## Pilot set: 20 items (version 0.1)
 
-The pilot tests the whole pipeline, so it mixes every topic and answer type. All pilot items go in `public`. These are ideas only: write each in your own words, change the numbers, and verify every fact before saving.
-
-| # | Topic | Task type | Answer type | Idea |
-| --- | --- | --- | --- | --- |
-| 1 | business_money | calculation | exact_number | Customer pays with a note; how much change? |
-| 2 | business_money | calculation | exact_number | Bought sugar by the sack, sells by the kg; profit on the sack |
-| 3 | business_money | calculation | exact_number | Customer on credit owes an amount, pays part; balance left |
-| 4 | business_money | calculation | exact_number | Price before tax, add VAT at a rate stated in the question |
-| 5 | business_money | advice | open | Simple way for a small shop to record daily sales and debts |
-| 6 | agriculture | factual | exact_text | Names of Rwanda's main farming seasons (verify on an official source) |
-| 7 | agriculture | calculation | exact_number | Fertiliser per hectare given; how many bags for a field |
-| 8 | agriculture | calculation | exact_number | Plant spacing given; how many plants fit in a plot |
-| 9 | agriculture | explanation | open | Why farmers rotate crops |
-| 10 | agriculture | advice | open | How to store harvested beans to avoid pests |
-| 11 | public_services | factual | exact_text | Online platform used to apply for many government services |
-| 12 | public_services | explanation | open | Steps to request a document online (verify the current steps) |
-| 13 | public_services | factual | exact_number | Emergency phone number for the police (verify) |
-| 14 | public_services | factual | choice | Which institution issues the national ID (3 options) |
-| 15 | public_services | factual | exact_text | When community work (umuganda) takes place each month |
-| 16 | daily_life | calculation | exact_text | Bus leaves at a time, trip takes X hours; arrival time (e.g. 17:15) |
-| 17 | daily_life | calculation | exact_number | Litres needed; how many 20-litre jerrycans, rounded up |
-| 18 | daily_life | calculation | exact_number | Health insurance cost per person given; total for a family |
-| 19 | daily_life | advice | open | How to make drinking water safe at home |
-| 20 | daily_life | factual | choice | A phone message asks for your mobile money PIN; what to do (3 options) |
-
-Mix: 9 `exact_number`, 4 `exact_text`, 2 `choice`, 5 `open`; 5 items per topic.
+| Source | Items |
+| --- | --- |
+| Already saved | biz-0001 shop debt notebook (open) |
+| `pilot_batch1.yaml` | 13 items: 8 calculations, 2 choice, 1 fact, 2 open |
+| `pilot_batch2.yaml` | 6 harder items: Kinyarwanda question still to write |
 
 ## Before you commit
 

@@ -96,8 +96,8 @@ def test_choice_correct_must_be_an_option():
     assert "gold.correct" in errors_of(item(answer_type="choice", gold={"options": ["A", "B"], "correct": "C"}))
 
 
-def test_open_needs_reference():
-    assert "gold.reference" in errors_of(item(answer_type="open", gold={}, rubric=OPEN_RUBRIC))
+def test_open_reference_is_optional():
+    Item.model_validate(item(answer_type="open", task_type="advice", gold={}, rubric=OPEN_RUBRIC))
 
 
 @pytest.mark.parametrize("n", [0, 1, 6])

@@ -64,7 +64,7 @@ class Gold(Strict):
     accepted: list[str] | None = None   # exact_text: all accepted spellings
     options: list[str] | None = None    # choice: options shown in the prompt
     correct: str | None = None          # choice: the right option
-    reference: str | None = None        # open: a model answer for the grader
+    reference: str | None = None        # open, optional: a model answer for the grader (any language)
 
 
 class Criterion(Strict):
@@ -95,7 +95,7 @@ class Item(Strict):
     prompt_rw: str = Field(min_length=1)
     prompt_en: str = Field(min_length=1)
     answer_type: AnswerType
-    gold: Gold
+    gold: Gold = Field(default_factory=Gold)  # open items may leave it out
     rubric: list[Criterion] = Field(default_factory=list)
     source: str = Field(min_length=1)
     grading_notes: str | None = None    # open items: extras worth noting, and what to mark down
@@ -130,9 +130,7 @@ class Item(Strict):
                 problems.append("choice items need gold.options with at least 2 options")
             elif g.correct not in g.options:
                 problems.append("choice items need gold.correct to be one of gold.options")
-        elif self.answer_type is AnswerType.open:
-            if not g.reference:
-                problems.append("open items need gold.reference (a model answer)")
+        # open items: gold.reference (a model answer, any language) is optional; the rubric is what is graded
 
         if self.answer_type is AnswerType.open:
             if not 2 <= len(self.rubric) <= 5:

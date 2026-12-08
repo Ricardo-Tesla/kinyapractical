@@ -108,7 +108,9 @@ def new(
             idx = _ask_int("Number of the correct option", 1, len(gold["options"]))
             gold["correct"] = gold["options"][idx - 1]
     else:
-        gold["reference"] = _ask_text("Model answer (what a good answer says)")
+        ref = typer.prompt("Model answer, any language (Enter to skip)", default="", show_default=False).strip()
+        if ref:
+            gold["reference"] = ref
         count = _ask_int("How many rubric criteria", 2, 5)
         for n in range(1, count + 1):
             typer.echo(f"\nCriterion {n}")
