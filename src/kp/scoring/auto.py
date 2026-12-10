@@ -69,6 +69,31 @@ def normalise_text(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def fmt(n: float) -> str:
+    """2200 -> '2,200'; 7.5 -> '7.5'; -1950500 -> '-1,950,500'."""
+    return f"{n:,.0f}" if float(n).is_integer() else f"{n:,.2f}".rstrip("0").rstrip(".")
+
+
+OPTION_LINE = re.compile(r"^\s*([A-Z])\)\s*(.+?)\s*$", re.MULTILINE)
+
+
+def option_from_value(item: Item, segment: str) -> str | None:
+    """If the model gave the option's value (e.g. '2000') instead of its letter, find which option it is.
+    Option texts are read from the question itself (lines like 'B) 2.000 Frw'). Returns None unless exactly one option matches."""
+    options = dict(OPTION_LINE.findall(item.prompt_rw))
+    if not options:
+        return None
+    seg_nums, seg_text = numbers_in(segment), normalise_text(segment)
+    hits = set()
+    for letter, text in options.items():
+        opt_nums = numbers_in(text)
+        if opt_nums and seg_nums and any(abs(a - b) < 1e-9 for a in seg_nums for b in opt_nums):
+            hits.add(letter)
+        elif not opt_nums and normalise_text(text) and normalise_text(text) in seg_text:
+            hits.add(letter)
+    return hits.pop() if len(hits) == 1 else None
+
+
 def score_item(item: Item, output_text: str) -> AutoResult:
     segment, had_line = answer_segment(output_text)
     where = "" if had_line else " (no 'Igisubizo:' line; read the whole answer)"
@@ -82,15 +107,20 @@ def score_item(item: Item, output_text: str) -> AutoResult:
             return AutoResult(False, None, "no number found" + where, ErrorTag.incomplete)
         got = nums[0]
         ok = abs(got - g.value) <= g.tolerance + 1e-9
-        shown = f"{got:g}"
-        return AutoResult(ok, shown, f"expected {g.value:g}, got {shown}" + where,
+        shown = fmt(got)
+        return AutoResult(ok, shown, f"expected {fmt(g.value)}, got {shown}" + where,
                           None if ok else ErrorTag.wrong_number)
 
     if item.answer_type is AnswerType.choice:
         letters = re.findall(r"(?<![A-Za-z])([A-Z])(?![A-Za-z])", segment)
         valid = [l for l in letters if l in g.options]
         if not valid:
-            return AutoResult(False, None, "no option letter found" + where, ErrorTag.incomplete)
+            matched = option_from_value(item, segment)
+            if matched is None:
+                return AutoResult(False, None, "no option letter found" + where, ErrorTag.incomplete)
+            ok = matched == g.correct
+            return AutoResult(ok, matched, f"expected {g.correct}, got {matched} (answer matched that option's value, not its letter)" + where,
+                              None if ok else ErrorTag.wrong_fact)
         got = valid[0] if had_line else valid[-1]
         ok = got == g.correct
         return AutoResult(ok, got, f"expected {g.correct}, got {got}" + where,

@@ -33,7 +33,7 @@ def test_exact_number_uses_last_marker_line():
 
 def test_exact_number_wrong_is_tagged():
     r = score_item(num_item(2200), "Igisubizo: 2,000 RWF")
-    assert not r.correct and r.tag.value == "wrong_number" and "expected 2200" in r.note
+    assert not r.correct and r.tag.value == "wrong_number" and "expected 2,200, got 2,000" in r.note
 
 
 def test_exact_number_no_number():
@@ -67,3 +67,30 @@ def test_exact_text():
 def test_answer_segment_flags_missing_marker():
     assert answer_segment("Igisubizo: 5") == ("5", True)
     assert answer_segment("5")[1] is False
+
+
+SODA = "Inyungu ni angahe?\nA) 2.400 Frw\nB) 2.000 Frw\nC) 12.000 Frw\nD) 10.000 Frw"
+
+
+def soda_item():
+    return Item.model_validate(item(answer_type="choice", prompt_rw=SODA,
+                                    gold={"options": ["A", "B", "C", "D"], "correct": "B"}))
+
+
+def test_choice_answered_with_value_instead_of_letter():
+    r = score_item(soda_item(), "Inyungu yawe izaba 2 000 Frw.\nIgisubizo: 2000")
+    assert r.correct and r.extracted == "B" and "value" in r.note
+
+
+def test_choice_value_matching_wrong_option_is_wrong():
+    assert not score_item(soda_item(), "Igisubizo: 12,000").correct
+
+
+def test_choice_value_matching_no_option():
+    r = score_item(soda_item(), "Igisubizo: 3,000")
+    assert not r.correct and r.tag.value == "incomplete"
+
+
+def test_large_negative_number_shown_readably():
+    r = score_item(num_item(9500), "Igisubizo: -1,950,500 RWF")
+    assert not r.correct and "got -1,950,500" in r.note

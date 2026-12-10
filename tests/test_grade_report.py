@@ -53,7 +53,7 @@ def test_score_grade_report_flow(tmp_path):
     r = runner.invoke(app, ["report", *args])
     assert r.exit_code == 0
     assert "| m-down | 0/2 |" in r.stdout and "incomplete" in r.stdout
-    assert "expected 2200, got 2000" in r.stdout
+    assert "expected 2,200, got 2,000" in r.stdout
     assert (tmp_path / "runs" / "r1" / "report.md").exists()
 
 
