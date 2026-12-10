@@ -93,7 +93,7 @@ def load_models(path: Path) -> list[ModelConfig]:
 
 
 class RateLimited(Exception):
-    """The provider said 429: too many requests (minute or daily limit)."""
+    """The provider said 429 (limit reached) or 503 (too busy right now): try again later."""
 
 
 class ProviderError(Exception):
@@ -114,7 +114,7 @@ class Provider:
     """Sends one chat request. Swapped for a fake in tests."""
 
     config: ModelConfig
-    timeout: float = 180.0
+    timeout: float | None = None  # default: 180 s for cloud models, 900 s for models on this laptop
     client: httpx.Client | None = field(default=None, repr=False)
 
     def ask(self, system: str, prompt: str, params: dict) -> Answer:
@@ -127,7 +127,8 @@ class Provider:
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
             **params,
         }
-        client = self.client or httpx.Client(timeout=self.timeout)
+        timeout = self.timeout or (900.0 if cfg.provider == "ollama" else 180.0)
+        client = self.client or httpx.Client(timeout=timeout)
         start = time.perf_counter()
         try:
             r = client.post(f"{cfg.base_url()}/chat/completions", headers=headers, json=body)
@@ -137,8 +138,8 @@ class Provider:
             if self.client is None:
                 client.close()
         ms = round((time.perf_counter() - start) * 1000)
-        if r.status_code == 429:
-            raise RateLimited(r.text[:300])
+        if r.status_code in (429, 503):
+            raise RateLimited(f"HTTP {r.status_code}: {r.text[:300]}")
         if r.status_code >= 400:
             raise ProviderError(f"HTTP {r.status_code}: {r.text[:300]}")
         try:

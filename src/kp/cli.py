@@ -14,6 +14,11 @@ from kp.importer import import_file
 from kp.cache import Cache
 from kp.providers import Provider, ProviderError, RateLimited, available_models, load_models
 from kp.runner import run as run_models
+from kp.report import build_report
+from kp.schema import Score, ScoreMethod
+from kp.scoring.auto import score_item
+from kp.scoring.human import grade_one, to_grade
+from kp.scoring.store import human_scores, load_responses, load_scores, save_scores
 from kp.schema import AnswerType, Item, Split, TaskType, Topic
 
 app = typer.Typer(help="KinyaPractical benchmark tools.", no_args_is_help=True)
@@ -273,6 +278,91 @@ def run_cmd(
         if s.stopped_reason:
             typer.echo(f"  {'':<22} stopped: {s.stopped_reason}")
     typer.echo(f"\nSaved to {result.responses_path.as_posix()}")
+
+
+def _run_context(run_id: str, runs_dir: Path, data_dir: Path):
+    run_dir = runs_dir / run_id
+    try:
+        responses = load_responses(run_dir)
+    except FileNotFoundError as e:
+        typer.echo(str(e))
+        raise typer.Exit(code=1)
+    report = validate_dataset(data_dir)
+    wanted = {r.item_id for r in responses}
+    items = {i.id: i for i in report.items if i.id in wanted}
+    return run_dir, responses, items
+
+
+@app.command()
+def score(
+    run_id: str = typer.Option(..., "--run-id"),
+    runs_dir: Path = typer.Option(Path("runs")),
+    data_dir: Path = typer.Option(Path("data")),
+) -> None:
+    """Score every exact answer automatically. Human grades already saved are kept."""
+    from datetime import datetime, timezone
+    run_dir, responses, items = _run_context(run_id, runs_dir, data_dir)
+    now = datetime.now(timezone.utc)
+    auto, right, wrong = [], 0, 0
+    for r in responses:
+        it = items.get(r.item_id)
+        if r.status.value != "ok" or it is None or it.answer_type.value == "open":
+            continue
+        res = score_item(it, r.output_text or "")
+        auto.append(Score(item_id=it.id, model=r.model, method=ScoreMethod.auto_exact,
+                          points=1 if res.correct else 0, max_points=1,
+                          error_tags=[res.tag] if res.tag else [], grader="auto", graded_at=now, note=res.note))
+        right, wrong = right + res.correct, wrong + (not res.correct)
+    save_scores(run_dir, auto + human_scores(load_scores(run_dir)))
+    typer.echo(f"Scored {len(auto)} exact answers: {right} correct, {wrong} wrong.")
+    typer.echo(f"Next: `kp grade --run-id {run_id}` for the open answers, then `kp report --run-id {run_id}`.")
+
+
+@app.command()
+def grade(
+    run_id: str = typer.Option(..., "--run-id"),
+    grader: str = typer.Option("richard", help="Your name, saved with each grade."),
+    runs_dir: Path = typer.Option(Path("runs")),
+    data_dir: Path = typer.Option(Path("data")),
+) -> None:
+    """Grade open answers one by one against the rubric, with model names hidden. Stop any time with q."""
+    run_dir, responses, items = _run_context(run_id, runs_dir, data_dir)
+    scores = load_scores(run_dir)
+    done = {(s.item_id, s.model) for s in human_scores(scores)}
+    todo = to_grade(items, responses, done)
+    if not todo:
+        typer.echo("Nothing left to grade.")
+        return
+    typer.echo(f"{len(todo)} open answers to grade. Each is saved as soon as you finish it.")
+    graded = 0
+    try:
+        for n, r in enumerate(todo, start=1):
+            typer.echo(f"\n[{n}/{len(todo)}]")
+            s = grade_one(items[r.item_id], r, ask=lambda q: input(q), show=typer.echo, grader=grader)
+            if s is None:
+                typer.echo("Skipped.")
+                continue
+            scores.append(s)
+            save_scores(run_dir, scores)
+            graded += 1
+            typer.echo(f"Saved: {s.points:g}/{s.max_points:g}")
+    except (KeyboardInterrupt, EOFError):
+        typer.echo("\nStopped. Your grades so far are saved; run the same command to continue.")
+    typer.echo(f"Graded {graded} this session.")
+
+
+@app.command()
+def report(
+    run_id: str = typer.Option(..., "--run-id"),
+    runs_dir: Path = typer.Option(Path("runs")),
+    data_dir: Path = typer.Option(Path("data")),
+) -> None:
+    """Write runs/<run-id>/report.md with scores per model and every wrong answer."""
+    run_dir, responses, items = _run_context(run_id, runs_dir, data_dir)
+    text = build_report(run_id, items, responses, load_scores(run_dir))
+    (run_dir / "report.md").write_text(text, encoding="utf-8")
+    typer.echo(text)
+    typer.echo(f"Saved to {(run_dir / 'report.md').as_posix()}")
 
 
 if __name__ == "__main__":

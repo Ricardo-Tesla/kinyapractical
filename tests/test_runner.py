@@ -57,7 +57,7 @@ def test_rate_limit_stops_model_then_resume_finishes(tmp_path):
     limited = Fake(GROQ, script=[None, RateLimited("daily"), RateLimited("daily"), RateLimited("daily"), RateLimited("daily")])
     res, lines, cache = go(tmp_path, items(), [GROQ], {"m1": limited}, max_retries=3)
     s = res.summaries[0]
-    assert s.called == 1 and s.failed == 1 and "resume" in s.stopped_reason
+    assert s.called == 1 and s.failed == 1 and "again later" in s.stopped_reason
     assert limited.calls == 5  # 1 ok + 4 attempts on item 2; item 3 skipped
     cache.close()
     fresh = Fake(GROQ)
@@ -153,3 +153,14 @@ def test_separate_model_runs_share_one_run_id(tmp_path):
     assert sorted({l["model"] for l in lines}) == ["m1", "m2"] and len(lines) == 6
     meta = json.loads((tmp_path / "runs" / "r1" / "meta.json").read_text())
     assert meta["models"] == ["m1", "m2"]
+
+
+def test_busy_503_is_treated_like_a_limit():
+    import httpx
+    with pytest.raises(RateLimited):
+        _provider_with(lambda r: httpx.Response(503, text="high demand")).ask("s", "p", {})
+
+
+def test_local_models_get_a_longer_timeout():
+    from kp.providers import Provider
+    assert Provider(ModelConfig(id="o", provider="ollama", model="g")).timeout is None  # resolved at call time

@@ -121,7 +121,7 @@ def run(
                 summary.failed += 1
                 log(f"  {cfg.id:<22} {item.id:<10} {status.value}: {error[:120]}")
                 if status is ResponseStatus.rate_limited:
-                    summary.stopped_reason = "limit reached - resume later with the same --run-id"
+                    summary.stopped_reason = "limit reached or service busy - run the same command again later"
                 elif "is empty in .env" in error or "HTTP 401" in error or "HTTP 403" in error or "HTTP 404" in error:
                     summary.stopped_reason = error[:160]
 

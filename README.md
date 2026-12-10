@@ -28,6 +28,14 @@ Answers are cached in `cache/`, so stopping and rerunning with the same `--run-i
 When a free daily limit is reached the model stops; run the same command again the next day to continue.
 Results are saved in `runs/<run-id>/responses.jsonl`.
 
+## Scoring
+
+```bash
+kp score  --run-id pilot-02   # exact answers, automatic
+kp grade  --run-id pilot-02   # open answers: you grade against the rubric, model names hidden; q to stop, rerun to continue
+kp report --run-id pilot-02   # writes runs/pilot-02/report.md
+```
+
 ## Project layout
 
 - `data/public/` – public questions (JSONL)

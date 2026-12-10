@@ -1,0 +1,69 @@
+import pytest
+
+from kp.schema import Item
+from kp.scoring.auto import answer_segment, parse_number, score_item
+from tests.test_schema import item
+
+
+@pytest.mark.parametrize("raw,expected", [
+    ("2,200", 2200), ("2.200", 2200), ("2 200", 2200), ("7900", 7900), ("9.600", 9600),
+    ("7.5", 7.5), ("1,450.25", 1450.25), ("1.450,25", 1450.25), ("224,000", 224000), ("18", 18),
+])
+def test_parse_number(raw, expected):
+    assert parse_number(raw) == expected
+
+
+def num_item(value, **kw):
+    return Item.model_validate(item(gold={"value": value, "unit": "RWF", **kw}))
+
+
+@pytest.mark.parametrize("text", [
+    "Igisubizo: 2,200 RWF", "Igisubizo: 2200", "igisubizo : 2.200 Frw",
+    "Ukuramo 10,000 - 7,800.\n\n**Igisubizo:** 2,200 RWF",
+    "Bara: 10,000 - 7,800 = 2,200",                                  # no marker: last number
+])
+def test_exact_number_correct(text):
+    assert score_item(num_item(2200), text).correct
+
+
+def test_exact_number_uses_last_marker_line():
+    text = "Igisubizo: reka tubare\n10,000 - 7,800\nIgisubizo: 2,200 RWF"
+    assert score_item(num_item(2200), text).correct
+
+
+def test_exact_number_wrong_is_tagged():
+    r = score_item(num_item(2200), "Igisubizo: 2,000 RWF")
+    assert not r.correct and r.tag.value == "wrong_number" and "expected 2200" in r.note
+
+
+def test_exact_number_no_number():
+    r = score_item(num_item(2200), "Simbizi.")
+    assert not r.correct and r.tag.value == "incomplete"
+
+
+def test_tolerance():
+    assert score_item(num_item(7.5, tolerance=0.5), "Igisubizo: 8").correct
+
+
+def test_percent():
+    assert score_item(num_item(18), "Igisubizo: 18%").correct
+
+
+def test_choice():
+    it = Item.model_validate(item(answer_type="choice", gold={"options": ["A", "B", "C", "D"], "correct": "C"}))
+    assert score_item(it, "Igisubizo: C").correct
+    assert score_item(it, "Igisubizo: C) Kutohereza PIN").correct
+    assert not score_item(it, "Igisubizo: A").correct
+    assert score_item(it, "Nahitamo... ni C.").correct          # no marker: last letter
+
+
+def test_exact_text():
+    it = Item.model_validate(item(answer_type="exact_text", gold={"accepted": ["10:20", "10h20"]}))
+    assert score_item(it, "Igisubizo: 10:20").correct
+    assert score_item(it, "Igisubizo: Izagerayo saa 10h20.").correct
+    assert not score_item(it, "Igisubizo: 10:35").correct
+
+
+def test_answer_segment_flags_missing_marker():
+    assert answer_segment("Igisubizo: 5") == ("5", True)
+    assert answer_segment("5")[1] is False
