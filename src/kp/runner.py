@@ -125,16 +125,30 @@ def run(
                 elif "is empty in .env" in error or "HTTP 401" in error or "HTTP 403" in error or "HTTP 404" in error:
                     summary.stopped_reason = error[:160]
 
+    # Keep answers saved earlier in this run by models not included this time,
+    # so fast and slow models can be run separately under the same --run-id.
     path = out_dir / "responses.jsonl"
+    this_time = {m.id for m in models}
+    kept: list[dict] = []
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                old = json.loads(line)
+                if old.get("model") not in this_time:
+                    kept.append(old)
+    records = kept + records
     with path.open("w", encoding="utf-8") as f:
         for r in records:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    meta_path = out_dir / "meta.json"
+    earlier = json.loads(meta_path.read_text(encoding="utf-8")).get("models", []) if meta_path.exists() else []
     meta = {
-        "run_id": run_id, "items": len(items), "models": [m.id for m in models],
+        "run_id": run_id, "items": len(items),
+        "models": sorted(set(earlier) | this_time),
         "params": PARAMS, "system_prompt": SYSTEM_PROMPT_VERSION,
         "dataset_version": sorted({i.version for i in items}),
         "finished_at": datetime.now(timezone.utc).isoformat(),
     }
-    (out_dir / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
     result.responses_path = path
     return result

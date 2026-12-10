@@ -145,3 +145,11 @@ def test_available_models_parses_each_format():
     assert available_models(google, client({"data": [{"id": "models/gemini-x"}]})) == ["gemini-x"]
     assert available_models(orouter, client({"data": [{"id": "m:free"}, {"id": "paid"}]})) == ["m:free"]
     assert available_models(gh, client([{"id": "openai/gpt-4.1"}])) == ["openai/gpt-4.1"]
+
+
+def test_separate_model_runs_share_one_run_id(tmp_path):
+    go(tmp_path, items(), [GROQ], {"m1": Fake(GROQ)})[2].close()
+    res, lines, _ = go(tmp_path, items(), [OPEN], {"m2": Fake(OPEN)})
+    assert sorted({l["model"] for l in lines}) == ["m1", "m2"] and len(lines) == 6
+    meta = json.loads((tmp_path / "runs" / "r1" / "meta.json").read_text())
+    assert meta["models"] == ["m1", "m2"]
