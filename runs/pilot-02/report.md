@@ -1,16 +1,16 @@
 # KinyaPractical results: pilot-02
 
-24 items (21 exact, 3 open). Exact items are scored automatically; open items are graded by a native speaker against an English rubric, with model names hidden.
+24 items: 21 exact (scored automatically) and 3 open (graded by a native speaker against an English rubric, with model names hidden). The two scores are reported separately because they measure different skills; they are not combined into one number.
 
-| Model | Answered | Exact correct | Open (rubric) | Overall |
+| Model | Answered | Exact correct | Open (rubric) | Complete |
 |---|---|---|---|---|
-| gemini-3.5-flash-lite | 24/24 | 21/21 | 14.5/21 (69%) | 96% |
-| openrouter-nemotron-ultra | 24/24 | 21/21 | 13/21 (62%) | 95% |
-| groq-gpt-oss-120b | 24/24 | 21/21 | 12.5/21 (60%) | 95% |
-| groq-qwen3.8-27b | 24/24 | 20/21 | 10.5/21 (50%) | 90% |
-| gemini-3.8-flash | 4/24 | 1/21 | 16/21 (76%) | incomplete |
+| gemini-3.5-flash-lite | 24/24 | 21/21 (100%) | 14.5/21 (69%) | yes |
+| openrouter-nemotron-ultra | 24/24 | 21/21 (100%) | 13/21 (62%) | yes |
+| groq-gpt-oss-120b | 24/24 | 21/21 (100%) | 12.5/21 (60%) | yes |
+| groq-qwen3.8-27b | 24/24 | 20/21 (95%) | 10.5/21 (50%) | yes |
+| gemini-3.8-flash | 4/24 | 1/21 (5%) | 16/21 (76%) | incomplete |
 
-Overall weights exact and open items by how many of each there are. 'incomplete' means some answers are missing or not graded yet.
+Sorted by the open-question score, the part that best separates models. 'incomplete' means some answers are missing or not graded yet.
 
 ## Exact items by topic
 

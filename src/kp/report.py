@@ -19,25 +19,26 @@ def build_report(run_id: str, items: dict[str, Item], responses: list[Response],
     n_open = n_items - n_exact
 
     lines = [f"# KinyaPractical results: {run_id}", "",
-             f"{n_items} items ({n_exact} exact, {n_open} open). Exact items are scored automatically; "
-             "open items are graded by a native speaker against an English rubric, with model names hidden.", "",
-             "| Model | Answered | Exact correct | Open (rubric) | Overall |", "|---|---|---|---|---|"]
+             f"{n_items} items: {n_exact} exact (scored automatically) and {n_open} open (graded by a native speaker "
+             "against an English rubric, with model names hidden). The two scores are reported separately because they "
+             "measure different skills; they are not combined into one number.", "",
+             "| Model | Answered | Exact correct | Open (rubric) | Complete |", "|---|---|---|---|---|"]
     rows = []
     for m in models:
         ex = [by[(m, i)] for i, it in items.items() if it.answer_type is not AnswerType.open and (m, i) in by]
         op = [by[(m, i)] for i, it in items.items() if it.answer_type is AnswerType.open and (m, i) in by]
         ex_ok = sum(1 for s in ex if s.points >= s.max_points)
         op_pts, op_max = sum(s.points for s in op), sum(s.max_points for s in op)
-        graded = len(ex) + len(op)
-        overall = (ex_ok / n_exact if n_exact else 0) * (n_exact / n_items) + \
-                  (op_pts / op_max if op_max else 0) * (n_open / n_items) if graded else 0
         complete = len(ex) == n_exact and len(op) == n_open
-        rows.append((overall if complete else -1, m,
-                     f"| {m} | {answered[m]}/{n_items} | {ex_ok}/{n_exact} | "
-                     f"{f'{op_pts:g}/{op_max:g} ({op_pts / op_max:.0%})' if op_max else f'not graded (0/{n_open})'} | "
-                     f"{f'{overall:.0%}' if complete else 'incomplete'} |"))
-    lines += [r[2] for r in sorted(rows, key=lambda r: (-r[0], r[1]))]
-    lines += ["", "Overall weights exact and open items by how many of each there are. "
+        ex_cell = f"{ex_ok}/{n_exact} ({ex_ok / n_exact:.0%})" if n_exact else "-"
+        if op_max:
+            op_cell = f"{op_pts:g}/{op_max:g} ({op_pts / op_max:.0%})" + ("" if len(op) == n_open else f", {len(op)}/{n_open} graded")
+        else:
+            op_cell = f"not graded (0/{n_open})"
+        sort_key = (complete, op_pts / op_max if op_max else -1, ex_ok)
+        rows.append((sort_key, m, f"| {m} | {answered[m]}/{n_items} | {ex_cell} | {op_cell} | {'yes' if complete else 'incomplete'} |"))
+    lines += [r[2] for r in sorted(rows, key=lambda r: (r[0], r[1]), reverse=True)]
+    lines += ["", "Sorted by the open-question score, the part that best separates models. "
               "'incomplete' means some answers are missing or not graded yet.", ""]
 
     topics = sorted({i.topic.value for i in items.values()})

@@ -54,6 +54,8 @@ def test_score_grade_report_flow(tmp_path):
     assert r.exit_code == 0
     assert "| m-down | 0/2 |" in r.stdout and "incomplete" in r.stdout
     assert "expected 2,200, got 2,000" in r.stdout
+    assert "Overall" not in r.stdout                       # no combined score
+    assert "| m-good | 2/2 | 1/1 (100%) |" in r.stdout and "| m-bad | 2/2 | 0/1 (0%) |" in r.stdout
     assert (tmp_path / "runs" / "r1" / "report.md").exists()
 
 
