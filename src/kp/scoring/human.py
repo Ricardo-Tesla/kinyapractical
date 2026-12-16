@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import random
+from collections import Counter
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Callable
 
@@ -69,3 +71,69 @@ def grade_one(item: Item, response: Response, ask: Callable[[str], str], show: C
     return Score(item_id=item.id, model=response.model, method=ScoreMethod.human_rubric,
                  points=sum(criteria.values()), max_points=item.max_points, criteria=criteria,
                  error_tags=tags, grader=grader, graded_at=datetime.now(timezone.utc), note=note)
+
+
+# --- Second-pass grading: is the grading consistent? ---------------------------------
+
+def pick_regrade(first_pass: list[Score], fraction: float, seed: int = 11) -> list[tuple[str, str]]:
+    """A fixed random sample of already graded open answers, as (item_id, model) pairs.
+
+    The same first-pass grades and seed always give the same sample, so a regrading
+    session can be stopped and continued.
+    """
+    if not 0 < fraction <= 1:
+        raise ValueError("fraction must be between 0 and 1, e.g. 0.1 for 10%")
+    keys = sorted({(s.item_id, s.model) for s in first_pass})
+    if not keys:
+        return []
+    n = max(1, round(len(keys) * fraction))
+    return sorted(random.Random(seed).sample(keys, n))
+
+
+@dataclass
+class Agreement:
+    answers: int            # answers graded twice
+    criteria: int           # rubric criteria compared
+    criteria_same: int      # criteria given the same points both times
+    kappa: float | None     # Cohen's kappa over criterion points (None if it cannot be computed)
+    mean_abs_diff: float    # average difference in total points per answer
+    within_one: int         # answers whose two totals differ by at most 1 point
+
+    @property
+    def criteria_rate(self) -> float:
+        return self.criteria_same / self.criteria if self.criteria else 0.0
+
+
+def cohen_kappa(pairs: list[tuple[float, float]]) -> float | None:
+    """Agreement between two gradings beyond what chance would give (1 = perfect, 0 = chance level)."""
+    if not pairs:
+        return None
+    n = len(pairs)
+    observed = sum(a == b for a, b in pairs) / n
+    first, second = Counter(a for a, _ in pairs), Counter(b for _, b in pairs)
+    expected = sum(first[v] * second[v] for v in set(first) | set(second)) / (n * n)
+    if expected >= 1:
+        return None  # every grade was the same value: kappa is undefined
+    return (observed - expected) / (1 - expected)
+
+
+def agreement(first_pass: list[Score], second_pass: list[Score]) -> Agreement:
+    """Compare two gradings of the same answers, criterion by criterion."""
+    first = {(s.item_id, s.model): s for s in first_pass}
+    pairs: list[tuple[float, float]] = []
+    diffs: list[float] = []
+    for s2 in second_pass:
+        s1 = first.get((s2.item_id, s2.model))
+        if s1 is None:
+            continue
+        diffs.append(abs(s1.points - s2.points))
+        for name in sorted(set(s1.criteria) & set(s2.criteria)):
+            pairs.append((s1.criteria[name], s2.criteria[name]))
+    return Agreement(
+        answers=len(diffs),
+        criteria=len(pairs),
+        criteria_same=sum(a == b for a, b in pairs),
+        kappa=cohen_kappa(pairs),
+        mean_abs_diff=sum(diffs) / len(diffs) if diffs else 0.0,
+        within_one=sum(d <= 1 for d in diffs),
+    )

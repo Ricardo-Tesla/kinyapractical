@@ -1,0 +1,19 @@
+# One command rebuilds every published result from the saved files, offline:
+#   docker compose up
+# Any other kp command runs the same way, for example:
+#   docker compose run --rm kp validate
+#   docker compose run --rm kp run --run-id my-run --models groq-gpt-oss-120b   (needs keys in .env)
+services:
+  kp:
+    build: .
+    image: kinyapractical:0.1
+    volumes:
+      - .:/work
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Ollama running on your own computer, reached from inside the container
+      OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

@@ -14,11 +14,11 @@ from kp.importer import import_file
 from kp.cache import Cache
 from kp.providers import Provider, ProviderError, RateLimited, available_models, load_models
 from kp.runner import run as run_models
-from kp.report import build_report
+from kp.report import build_report, results_csv
 from kp.schema import Score, ScoreMethod
 from kp.scoring.auto import score_item
-from kp.scoring.human import grade_one, to_grade
-from kp.scoring.store import human_scores, load_responses, load_scores, save_scores
+from kp.scoring.human import agreement, grade_one, pick_regrade, to_grade
+from kp.scoring.store import REGRADES, human_scores, load_responses, load_scores, save_scores
 from kp.schema import AnswerType, Item, Split, TaskType, Topic
 
 app = typer.Typer(help="KinyaPractical benchmark tools.", no_args_is_help=True)
@@ -352,17 +352,109 @@ def grade(
 
 
 @app.command()
+def regrade(
+    run_id: str = typer.Option(..., "--run-id"),
+    fraction: float = typer.Option(0.1, help="Share of graded open answers to grade again (0.1 = 10%)."),
+    grader: str = typer.Option("richard", help="Your name (or a second grader's name)."),
+    seed: int = typer.Option(11, help="Fixes which answers are picked, so a session can be continued."),
+    runs_dir: Path = typer.Option(Path("runs")),
+    data_dir: Path = typer.Option(Path("data")),
+) -> None:
+    """Grade a random sample of open answers again, blind, to measure how consistent the grading is.
+
+    Do this about a week after the first grading, or ask a second native speaker. The first grades
+    are not shown. Second grades go to regrades.jsonl and never change the results."""
+    run_dir, responses, items = _run_context(run_id, runs_dir, data_dir)
+    first = human_scores(load_scores(run_dir))
+    if not first:
+        typer.echo(f"No graded open answers yet. Run `kp grade --run-id {run_id}` first.")
+        raise typer.Exit(code=1)
+    sample = pick_regrade(first, fraction, seed)
+    second = load_scores(run_dir, REGRADES)
+    done = {(s.item_id, s.model) for s in second}
+    by_key = {(r.item_id, r.model): r for r in responses}
+    todo = [k for k in sample if k not in done and k in by_key]
+    typer.echo(f"Sample: {len(sample)} of {len(first)} graded answers ({fraction:.0%}). {len(todo)} left to regrade.")
+    try:
+        for n, key in enumerate(todo, start=1):
+            typer.echo(f"\n[{n}/{len(todo)}]")
+            s = grade_one(items[key[0]], by_key[key], ask=lambda q: input(q), show=typer.echo, grader=grader)
+            if s is None:
+                typer.echo("Skipped.")
+                continue
+            second.append(s)
+            save_scores(run_dir, second, REGRADES)
+    except (KeyboardInterrupt, EOFError):
+        typer.echo("\nStopped. Your regrades so far are saved; run the same command to continue.")
+    a = agreement(first, second)
+    if a.answers:
+        kappa = f"{a.kappa:.2f}" if a.kappa is not None else "n/a"
+        typer.echo(f"\nAgreement on {a.answers} answers: {a.criteria_same}/{a.criteria} criteria the same "
+                   f"({a.criteria_rate:.0%}), Cohen's kappa {kappa}, average difference {a.mean_abs_diff:.2f} points.")
+        typer.echo(f"Run `kp report --run-id {run_id}` to add this to the report.")
+
+
+@app.command()
+def reproduce(
+    runs_dir: Path = typer.Option(Path("runs")),
+    data_dir: Path = typer.Option(Path("data")),
+) -> None:
+    """Check the data and rebuild every saved run's report from its saved files. No API calls, no keys needed.
+
+    Automatic scores are recomputed and compared with the saved ones, so a change in the scoring
+    code that would change published results is caught."""
+    data = validate_dataset(data_dir)
+    if not data.ok:
+        for issue in data.issues:
+            typer.echo(f"ERROR {issue}")
+        raise typer.Exit(code=1)
+    typer.echo(f"Dataset: {len(data.items)} valid items.")
+    runs = sorted(p.parent for p in runs_dir.glob("*/responses.jsonl"))
+    if not runs:
+        typer.echo(f"No saved runs in {runs_dir.as_posix()}/.")
+        return
+    mismatches = 0
+    for run_dir in runs:
+        run_id = run_dir.name
+        _, responses, items = _run_context(run_id, runs_dir, data_dir)
+        missing = {r.item_id for r in responses} - set(items)
+        scores = load_scores(run_dir)
+        saved = {(s.item_id, s.model): s.points for s in scores if s.method is ScoreMethod.auto_exact}
+        differ = []
+        for r in responses:
+            it = items.get(r.item_id)
+            key = (r.item_id, r.model)
+            if r.status.value != "ok" or it is None or it.answer_type is AnswerType.open or key not in saved:
+                continue
+            if (1 if score_item(it, r.output_text or "").correct else 0) != saved[key]:
+                differ.append(f"{r.item_id}/{r.model}")
+        text = build_report(run_id, items, responses, scores, regrades=load_scores(run_dir, REGRADES))
+        (run_dir / "report.md").write_text(text, encoding="utf-8")
+        (run_dir / "results.csv").write_text(results_csv(items, responses, scores), encoding="utf-8")
+        status = "auto scores match" if not differ else f"{len(differ)} auto score(s) differ: {', '.join(differ[:5])}"
+        if missing:
+            status += f"; {len(missing)} item(s) not in this copy of the data (hidden set?)"
+        typer.echo(f"{run_id}: report rebuilt, {status}.")
+        mismatches += len(differ)
+    if mismatches:
+        typer.echo("Saved scores no longer match the scoring code. Rerun `kp score` for those runs if the change is intended.")
+        raise typer.Exit(code=1)
+
+
+@app.command()
 def report(
     run_id: str = typer.Option(..., "--run-id"),
     runs_dir: Path = typer.Option(Path("runs")),
     data_dir: Path = typer.Option(Path("data")),
 ) -> None:
-    """Write runs/<run-id>/report.md with scores per model and every wrong answer."""
+    """Write runs/<run-id>/report.md and results.csv with scores per model and every wrong answer."""
     run_dir, responses, items = _run_context(run_id, runs_dir, data_dir)
-    text = build_report(run_id, items, responses, load_scores(run_dir))
+    scores = load_scores(run_dir)
+    text = build_report(run_id, items, responses, scores, regrades=load_scores(run_dir, REGRADES))
     (run_dir / "report.md").write_text(text, encoding="utf-8")
+    (run_dir / "results.csv").write_text(results_csv(items, responses, scores), encoding="utf-8")
     typer.echo(text)
-    typer.echo(f"Saved to {(run_dir / 'report.md').as_posix()}")
+    typer.echo(f"Saved to {(run_dir / 'report.md').as_posix()} and {(run_dir / 'results.csv').as_posix()}")
 
 
 if __name__ == "__main__":

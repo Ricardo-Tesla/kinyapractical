@@ -1,0 +1,13 @@
+# Keep secrets, the hidden set and local files out of the image
+.env
+data/hidden/
+questions.txt
+drafts/
+cache/
+runs/
+.git/
+.venv/
+venv/
+.pytest_cache/
+**/__pycache__/
+*.egg-info/
