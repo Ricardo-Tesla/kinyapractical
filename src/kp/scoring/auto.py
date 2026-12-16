@@ -69,6 +69,11 @@ def normalise_text(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def contains_phrase(text: str, phrase: str) -> bool:
+    """True if phrase appears in text as whole words: '1 gicurasi' is not found in '11 gicurasi'."""
+    return bool(phrase) and re.search(rf"(?<![\w:]){re.escape(phrase)}(?![\w:])", text) is not None
+
+
 def fmt(n: float) -> str:
     """2200 -> '2,200'; 7.5 -> '7.5'; -1950500 -> '-1,950,500'."""
     return f"{n:,.0f}" if float(n).is_integer() else f"{n:,.2f}".rstrip("0").rstrip(".")
@@ -128,7 +133,7 @@ def score_item(item: Item, output_text: str) -> AutoResult:
 
     if item.answer_type is AnswerType.exact_text:
         seg = normalise_text(segment)
-        ok = any(normalise_text(a) and normalise_text(a) in seg for a in g.accepted)
+        ok = any(contains_phrase(seg, normalise_text(a)) for a in g.accepted)
         shown = segment[:80]
         return AutoResult(ok, shown, f"expected one of {g.accepted}, got '{shown}'" + where,
                           None if ok else ErrorTag.wrong_fact)

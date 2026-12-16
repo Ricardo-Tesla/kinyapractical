@@ -62,6 +62,17 @@ def test_exact_text():
     assert score_item(it, "Igisubizo: 10:20").correct
     assert score_item(it, "Igisubizo: Izagerayo saa 10h20.").correct
     assert not score_item(it, "Igisubizo: 10:35").correct
+    assert not score_item(it, "Igisubizo: 110:20").correct       # whole words only
+
+
+def test_exact_text_matches_whole_words_only():
+    it = Item.model_validate(item(answer_type="exact_text", task_type="factual",
+                                  gold={"accepted": ["1 May", "1 Gicurasi", "*182#"]}))
+    assert score_item(it, "Igisubizo: ku itariki ya 1 Gicurasi.").correct
+    assert score_item(it, "Igisubizo: May 1st is not it, it is 1 May").correct
+    assert score_item(it, "Igisubizo: kanda *182#").correct
+    assert not score_item(it, "Igisubizo: 11 Gicurasi").correct
+    assert not score_item(it, "Igisubizo: 21 May").correct
 
 
 def test_answer_segment_flags_missing_marker():

@@ -4,6 +4,9 @@
 # Hidden test set: never published
 data/hidden/*
 !data/hidden/.gitkeep
+# Raw question drafts can contain hidden items: keep them out of git
+questions.txt
+drafts/
 
 # Response cache
 *.sqlite
