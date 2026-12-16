@@ -395,6 +395,29 @@ def regrade(
 
 
 @app.command()
+def export(
+    out: Path = typer.Option(Path("dist/huggingface"), help="Folder to write; upload its contents to Hugging Face."),
+    data_dir: Path = typer.Option(Path("data")),
+    datasheet: Path = typer.Option(Path("DATASHEET.md")),
+) -> None:
+    """Build the Hugging Face dataset folder from the PUBLIC questions only, with the datasheet as its card.
+
+    Also refreshes the counts table in DATASHEET.md."""
+    from kp.export import ExportError, build_card, export as do_export, stats_table
+    try:
+        items = do_export(data_dir, datasheet, out)
+    except ExportError as e:
+        typer.echo(f"Export stopped: {e}")
+        raise typer.Exit(code=1)
+    sheet = datasheet.read_text(encoding="utf-8")
+    start, end = "<!-- stats:start -->", "<!-- stats:end -->"
+    before, rest = sheet.split(start, 1)
+    datasheet.write_text(before + start + "\n" + stats_table(items) + "\n" + end + rest.split(end, 1)[1], encoding="utf-8")
+    typer.echo(f"Exported {len(items)} public questions to {out.as_posix()}/ (data/test.jsonl and README.md).")
+    typer.echo("The hidden set was not read. Next: upload this folder to a new Hugging Face dataset (see README).")
+
+
+@app.command()
 def reproduce(
     runs_dir: Path = typer.Option(Path("runs")),
     data_dir: Path = typer.Option(Path("data")),

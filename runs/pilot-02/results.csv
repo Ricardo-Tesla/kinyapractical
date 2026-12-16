@@ -1,0 +1,6 @@
+model,answered,items,exact_correct,exact_total,exact_pct,open_points,open_max,open_pct,open_graded,open_total,complete
+gemini-3.5-flash-lite,24,24,21,21,1.0000,14.5,21,0.6905,3,3,yes
+openrouter-nemotron-ultra,24,24,21,21,1.0000,13,21,0.6190,3,3,yes
+groq-gpt-oss-120b,24,24,21,21,1.0000,12.5,21,0.5952,3,3,yes
+groq-qwen3.8-27b,24,24,20,21,0.9524,10.5,21,0.5000,3,3,yes
+gemini-3.8-flash,4,24,1,21,0.0476,16,21,0.7619,3,3,no

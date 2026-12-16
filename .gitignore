@@ -13,6 +13,9 @@ drafts/
 *.sqlite3
 cache/
 
+# Hugging Face export (rebuilt with kp export)
+dist/
+
 # Python
 __pycache__/
 *.py[cod]

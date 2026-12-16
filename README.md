@@ -95,6 +95,14 @@ kp validate                           # check the whole dataset
 
 See [data/WRITING_GUIDE.md](data/WRITING_GUIDE.md) for how to write good questions. Raw question files can contain hidden questions, so keep them out of git (`questions.txt` and `drafts/` are ignored).
 
+## Publish the dataset on Hugging Face
+
+```bash
+kp export     # writes dist/huggingface/: data/test.jsonl (public questions only) and README.md (the dataset card)
+```
+
+`kp export` never reads the hidden set and stops if a hidden question is found in the public file. Upload the folder's contents to a new dataset on huggingface.co (for example with the website's "Add file > Upload files", or `huggingface-cli upload <user>/kinyapractical dist/huggingface . --repo-type dataset`).
+
 ## Project layout
 
 ```text
