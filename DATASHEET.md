@@ -36,7 +36,7 @@ Each question is one JSON object with these fields:
 
 ## How the questions were made
 
-- Every question was reviewed and approved by Richard Ngabo, a native Kinyarwanda speaker in Kigali, Rwanda. No question was copied from a website, book, exam or another dataset.
+- Questions were written by Richard Ngabo, a native Kinyarwanda speaker in Kigali, Rwanda. Some were drafted with help from an AI assistant (Claude); Richard reviewed every question and answer in Kinyarwanda and edited them before they were included. No question was copied from a website, book, exam or another dataset.
 - Questions are written the way people actually ask them: a shop owner, a parent, a student, a MoMo agent.
 - Calculations carry their own numbers ("in this question, one unit costs 250 RWF") so the answer depends on reasoning, not on prices that change. Many contain a common trap, such as a fee charged on top, a number that must be rounded up, VAT inside a price, or amounts written in words; the trap is named in `source`.
 - Facts (short codes, deadlines, public holidays, the ID-card age) were checked against official Rwandan sources such as gov.rw, the Rwanda National Police, RIB, RRA, NIDA, REG and MTN Rwanda. The page used is given in `source`.
@@ -66,6 +66,7 @@ Each question is one JSON object with these fields:
 ## Limitations
 
 - Small: 199 questions in v0.1 (149 public, 50 hidden), from one main author, so the questions reflect one person's experience of life in Rwanda, mostly urban.
+- Some questions were drafted with AI help. Even after native review, their wording may be closer to model-written text than fully human-written questions, which could favour models similar to the drafting assistant.
 - Open answers are graded by one native speaker against an English rubric; the consistency check measures, but does not remove, this risk.
 - Standard written Kinyarwanda only; no regional variation, speech or audio.
 - Facts are correct as of `valid_as_of` (December 2026) and must be rechecked before each new version.
